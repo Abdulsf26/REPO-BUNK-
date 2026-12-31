@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>THE BUNK BUDGET - how many classes you can still miss</title>
+</head>
+<body bgcolor="#ffffff" text="#000000" link="#0000ee" vlink="#551a8b">
+
+<center>
+
+<h1>THE BUNK BUDGET</h1>
+
+<tt>A SMALL PAGE ABOUT ATTENDANCE MATHS</tt>
+
+<hr width="600">
+
+<table border="0" cellpadding="0" cellspacing="0" width="600">
+<tr><td>
+
+
+<h3>YOUR NUMBERS</h3>
+
+<table border="1" cellpadding="8" cellspacing="0" width="600">
+  <tr bgcolor="#eeeeee">
+    <td><b>ITEM</b></td>
+    <td align="right"><b>VALUE</b></td>
+  </tr>
+  <tr>
+    <td><label for="held">CLASSES HELD SO FAR</label></td>
+    <td align="right"><input id="held" type="text" size="4" value="42"></td>
+  </tr>
+  <tr>
+    <td><label for="attended">CLASSES YOU ATTENDED</label></td>
+    <td align="right"><input id="attended" type="text" size="4" value="30"></td>
+  </tr>
+  <tr>
+    <td><label for="required">MINIMUM ATTENDANCE (PERCENT)</label></td>
+    <td align="right"><input id="required" type="text" size="4" value="75"></td>
+  </tr>
+  <tr>
+    <td><label for="left">CLASSES LEFT THIS SEMESTER</label></td>
+    <td align="right"><input id="left" type="text" size="4" value="20"></td>
+  </tr>
+</table>
+
+<h3>THE ANSWER</h3>
+
+<table border="1" cellpadding="8" cellspacing="0" width="600">
+  <tr>
+    <td colspan="2">
+      <big><b id="verdict">...</b></big>
+      <br>
+      <span id="subtext">&nbsp;</span>
+    </td>
+  </tr>
+  <tr bgcolor="#eeeeee">
+    <td>ATTENDANCE RIGHT NOW</td>
+    <td align="right"><tt id="sNow">--</tt></td>
+  </tr>
+  <tr>
+    <td>MISSES YOU HAVE LEFT</td>
+    <td align="right"><tt id="sMiss">--</tt></td>
+  </tr>
+  <tr bgcolor="#eeeeee">
+    <td>IF YOU ATTEND EVERYTHING THAT IS LEFT</td>
+    <td align="right"><tt id="sEnd">--</tt></td>
+  </tr>
+</table>
+
+<p>
+<tt id="bar">[-------------------------]</tt><br>
+<small id="barKey">THE VERTICAL MARK IS THE MINIMUM YOUR COLLEGE ASKS FOR</small>
+</p>
+
+<hr width="600">
+
+<hr width="600">
+
+<p align="center">
+<small>MADE WITH HANDS AND BRAIN, 2027</small>
+</p>
+
+</td></tr>
+</table>
+
+</center>
+
+<script>
+(function () {
+  var heldEl = document.getElementById("held");
+  var attendedEl = document.getElementById("attended");
+  var requiredEl = document.getElementById("required");
+  var leftEl = document.getElementById("left");
+
+  var verdict = document.getElementById("verdict");
+  var subtext = document.getElementById("subtext");
+  var sNow = document.getElementById("sNow");
+  var sMiss = document.getElementById("sMiss");
+  var sEnd = document.getElementById("sEnd");
+  var bar = document.getElementById("bar");
+
+  var CELLS = 25;
+
+  function readInt(el, min, max) {
+    var n = parseInt(el.value, 10);
+    if (isNaN(n)) return min;
+    if (n < min) return min;
+    if (typeof max === "number" && n > max) return max;
+    return n;
+  }
+
+  function percent(x) {
+    return (x * 100).toFixed(1) + "%";
+  }
+
+  // Draws the attendance as plain text. A filled cell is one class in ten.
+  function drawBar(current, need) {
+    var filled = Math.round(current * CELLS);
+    if (filled < 0) filled = 0;
+    if (filled > CELLS) filled = CELLS;
+
+    var markAt = Math.round(need * CELLS);
+    if (markAt > CELLS) markAt = CELLS;
+
+    var out = "";
+    for (var i = 0; i < CELLS; i++) {
+      if (i === markAt) {
+        out += "|";
+      } else if (i < filled) {
+        out += "#";
+      } else {
+        out += "-";
+      }
+    }
+    bar.textContent = "[" + out + "]";
+  }
+
+  function render() {
+    var held = readInt(heldEl, 0);
+    var attended = readInt(attendedEl, 0);
+
+    // More attended than held is always a typo. Fix it instead of trusting it.
+    if (attended > held) {
+      attended = held;
+      attendedEl.value = String(held);
+    }
+
+    var requiredPercent = readInt(requiredEl, 1, 100);
+    var left = readInt(leftEl, 0);
+    var need = requiredPercent / 100;
+    var current = held === 0 ? 0 : attended / held;
+
+    // Attended / (held + missed) still has to clear the minimum.
+    var canMiss = 0;
+    if (held > 0) {
+      canMiss = Math.floor(attended / need) - held;
+      if (canMiss < 0) canMiss = 0;
+    }
+
+    // (attended + n) / (held + n) has to clear the minimum.
+    var recovery = 0;
+    if (held > 0 && current < need && need < 1) {
+      recovery = Math.ceil((need * held - attended) / (1 - need));
+    }
+
+    sNow.textContent = held === 0 ? "--" : percent(current);
+
+    if (held === 0) {
+      verdict.textContent = "NOTHING TO COUNT YET.";
+      subtext.textContent = "ENTER HOW MANY CLASSES HAVE BEEN HELD.";
+      sMiss.textContent = "--";
+    } else if (current >= need) {
+      sMiss.textContent = String(canMiss);
+      if (canMiss === 0) {
+        verdict.textContent = "YOU ARE EXACTLY ON THE LINE.";
+        subtext.textContent = "ONE MORE MISS TAKES YOU UNDER " + requiredPercent + "%. GO TO THE NEXT ONE.";
+      } else {
+        verdict.textContent = "YOU CAN MISS " + canMiss + " MORE " + (canMiss === 1 ? "CLASS" : "CLASSES") + ".";
+        subtext.textContent = "THE " + (canMiss + 1) + "TH MISS PUTS YOU UNDER " + requiredPercent + "%.";
+      }
+    } else {
+      sMiss.textContent = "0";
+      if (need === 1) {
+        verdict.textContent = "ONLY A HUNDRED PERCENT WILL DO.";
+        subtext.textContent = "YOUR RULE LEAVES NO ROOM FOR A MISS. ATTENDANCE HAS TO BE TOTAL.";
+      } else {
+        verdict.textContent = "ATTEND " + recovery + " IN A ROW TO GET BACK.";
+        subtext.textContent = "YOU ARE AT " + percent(current) + ", UNDER THE " + requiredPercent + "% RULE. " +
+                              recovery + " STRAIGHT CLASSES PUTS YOU BACK ON IT.";
+      }
+    }
+
+    // If every remaining class is attended, where does the term end?
+    var endHeld = held + left;
+    var endAttended = Math.min(attended + left, endHeld);
+    sEnd.textContent = endHeld === 0 ? "--" : percent(endAttended / endHeld);
+
+    drawBar(current, need);
+  }
+
+  [heldEl, attendedEl, requiredEl, leftEl].forEach(function (el) {
+    el.addEventListener("input", render);
+  });
+
+  render();
+
+})();
+</script>
+
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a72affb8bd1b7f12',t:'MTc5ODczODA4Nw=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a72affb8bd1b7f12',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
+</body>
+</html>
